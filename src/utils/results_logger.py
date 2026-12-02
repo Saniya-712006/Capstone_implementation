@@ -78,7 +78,11 @@ class ResultsLogger:
 
     def log_counterfactuals(self, query_smiles: str, query_pred: float,
                              causal_atom_count: int, counterfactuals: list,
-                             alignment_score: Optional[float] = None) -> None:
+                             alignment_score: Optional[float] = None,
+                             alignment_score_random_mean: Optional[float] = None,
+                             alignment_score_random_p5: Optional[float] = None,
+                             alignment_score_random_p95: Optional[float] = None,
+                             alignment_score_random_n: int = 0) -> None:
         """Append one Phase-3 counterfactual-explanation result block for a single query molecule.
 
         Args:
@@ -90,12 +94,29 @@ class ResultsLogger:
             alignment_score: fraction of counterfactual-changed atoms that
                 overlapped CAL's causal atoms (cross-validation score from
                 Stage 13 of integration_final.md); None if not computed.
+            alignment_score_random_mean, alignment_score_random_p5,
+            alignment_score_random_p95, alignment_score_random_n: the same
+                score recomputed against random atom sets of the same size,
+                through the identical filter/select pipeline. Logged on the
+                same line as the score itself, never separately: on its own
+                the score is lifted by the causal filter and by the
+                similarity-biased counterfactual selection, so the gap to
+                this band is the only part that is evidence of anything.
         """
         self._append(f"\n### Counterfactuals for `{query_smiles}`\n")
         self._append(f"- predicted pEC50: {query_pred:.4f}\n")
         self._append(f"- causal atoms (att_o > threshold): {causal_atom_count}\n")
         if alignment_score is not None:
-            self._append(f"- CAL-ExMol alignment score: {alignment_score:.4f}\n")
+            if alignment_score_random_mean is None:
+                self._append(f"- CAL-ExMol alignment score: {alignment_score:.4f} "
+                             f"(no random-attention control -- not interpretable alone)\n")
+            else:
+                self._append(
+                    f"- CAL-ExMol alignment score: {alignment_score:.4f} | "
+                    f"random attention, same size: {alignment_score_random_mean:.4f} "
+                    f"(5th-95th pct {alignment_score_random_p5:.4f}-"
+                    f"{alignment_score_random_p95:.4f}, n={alignment_score_random_n})\n"
+                )
         self._append("\n| direction | SMILES | pred pEC50 | similarity |\n")
         self._append("|---|---|---|---|\n")
         for cf in counterfactuals:

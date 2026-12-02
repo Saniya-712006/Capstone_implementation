@@ -157,6 +157,19 @@ def build_model(config: Config, device: torch.device) -> PhysChemCAL:
     return model.to(device)
 
 
+def _fmt_alignment(result: dict) -> str:
+    """Render a causal-alignment score next to its random-attention control, never alone (see src/explain/counterfactual.py step 6)."""
+    score = result.get("alignment_score")
+    if score is None:
+        return "n/a (no counterfactuals)"
+    mean = result.get("alignment_score_random_mean")
+    if mean is None:
+        return f"{score:.3f} (random control unavailable -- score is uninterpretable alone)"
+    p5, p95 = result.get("alignment_score_random_p5"), result.get("alignment_score_random_p95")
+    return (f"{score:.3f} vs random {mean:.3f} "
+            f"[{p5:.3f}-{p95:.3f}, n={result.get('alignment_score_random_n')}]")
+
+
 def run_phase3(model: PhysChemCAL, data: dict, config: Config, device: torch.device,
                results_logger: ResultsLogger, query_smiles_list, n_queries: int) -> None:
     """Run the Phase-3 counterfactual explainer over either an explicit list of query SMILES, or `n_queries` molecules sampled from the OOD test split, logging each result."""
@@ -178,10 +191,18 @@ def run_phase3(model: PhysChemCAL, data: dict, config: Config, device: torch.dev
         results_logger.log_counterfactuals(
             result["query_smiles"], result["query_pred"], result["causal_atom_count"],
             cf_dicts, alignment_score=result["alignment_score"],
+            alignment_score_random_mean=result["alignment_score_random_mean"],
+            alignment_score_random_p5=result["alignment_score_random_p5"],
+            alignment_score_random_p95=result["alignment_score_random_p95"],
+            alignment_score_random_n=result["alignment_score_random_n"],
         )
+        # The alignment score is never printed on its own: the filter that
+        # admits candidates for scoring and the similarity-biased selection
+        # that follows both push it up, so only the gap between it and the
+        # random-attention band says anything. See CF_RANDOM_CONTROLS.
         print(f"[phase3] {smi}: pred={result['query_pred']:.4f}, "
               f"{len(result['counterfactuals'])} counterfactuals found, "
-              f"alignment={result['alignment_score']}")
+              f"alignment={_fmt_alignment(result)}")
 
 
 def main() -> None:

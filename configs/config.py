@@ -72,7 +72,18 @@ class Config:
     CF_DELTA: float = 1.0            # min |pEC50 shift| to count as a counterfactual
     CF_DBSCAN_EPS: float = 0.15
     CF_TOP_K_EACH_DIRECTION: int = 2 # up + down counterfactuals returned
-    CF_PREDICT_BATCH_SIZE: int = 32  # batch size for scoring surviving candidates
+    CF_PREDICT_BATCH_SIZE: int = 32  # batch size for scoring candidates
+    # Random-attention control runs per query. The causal-alignment score is
+    # bounded below by the filter that admits what it scores (every survivor
+    # touched >= CF_MCS_MIN_OVERLAP causal atoms, so no survivor can score 0)
+    # and biased upwards again by _select_diverse, which keeps the
+    # highest-similarity -- i.e. smallest-edit -- member of each cluster, and a
+    # single-atom edit that survived scores exactly 1.0 by construction. The
+    # score therefore has no interpretable scale on its own: it tracks how MANY
+    # atoms att_o flagged more than whether it flagged the right ones. Each
+    # control re-runs the whole scoring pipeline against a random atom set of
+    # the same size, which is the only honest reference point for it.
+    CF_RANDOM_CONTROLS: int = 20
 
     SEED: int = 42
 

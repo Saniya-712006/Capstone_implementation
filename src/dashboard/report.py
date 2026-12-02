@@ -201,14 +201,35 @@ def _section_phase3(model: PhysChemCAL, label_mean: float, label_std: float, dev
         else:
             cf_html = f'<div class="pcc-grid">{"".join(cf_cards)}</div>'
 
+        # The alignment score is never rendered on its own. The filter admits
+        # only candidates that already touch a causal atom, and the diversity
+        # selection then prefers the smallest edits, where the overlap fraction
+        # is mechanically closest to 1 -- so the number only means something
+        # against the random-attention band. See CF_RANDOM_CONTROLS.
         alignment = result["alignment_score"]
-        alignment_str = f"{alignment:.0%}" if alignment is not None else "n/a"
+        random_mean = result.get("alignment_score_random_mean")
+        if alignment is None:
+            alignment_html = '<b>n/a</b> (no counterfactuals survived)'
+        elif random_mean is None:
+            alignment_html = (f'<b>{alignment:.0%}</b> &mdash; random-attention control '
+                              f'unavailable, so this number cannot be interpreted on its own')
+        else:
+            p5 = result.get("alignment_score_random_p5")
+            p95 = result.get("alignment_score_random_p95")
+            alignment_html = (
+                f'<b>{alignment:.0%}</b> vs <b>{random_mean:.0%}</b> for random attention '
+                f'of the same size (5th-95th percentile {p5:.0%}&ndash;{p95:.0%}, '
+                f'n={result.get("alignment_score_random_n")})'
+            )
         blocks.append(
             f'<div class="pcc-query-block">'
             f'<div class="pcc-grid">{_molecule_card(query_smiles, query_img, query_pred)}</div>'
             f'<p><b>{result["causal_atom_count"]}</b> causal atoms | '
-            f'CAL-counterfactual alignment: <b>{alignment_str}</b> '
-            f'(fraction of edited atoms that were also flagged causal)</p>'
+            f'CAL-counterfactual alignment: {alignment_html}<br>'
+            f'<span class="pcc-note">Fraction of edited atoms that were also flagged causal. '
+            f'Only the gap between the score and the random band is evidence of alignment; '
+            f'the score alone is lifted by the causal filter and by the similarity-biased '
+            f'selection of counterfactuals.</span></p>'
             f'{cf_html}</div>'
         )
 
